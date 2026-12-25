@@ -16,7 +16,7 @@ thiserror = "2.0.21"
 toml = "1.1.8"
 
 [target.'cfg(windows)'.dependencies]
-windows-registry = "0.6.1"
+windows-registry = "0.101.0"
 
 [lints]
 workspace = true
