@@ -43,7 +43,7 @@ jobs:
           }
           Expand-Archive target/nsis.zip target/nsis -Force
           ./packaging/build.ps1 -MakeNSIS (Resolve-Path target/nsis/nsis-3.11/makensis.exe)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
           name: Thermalright-Lite-Launcher-x64
