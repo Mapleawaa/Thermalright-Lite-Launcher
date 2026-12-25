@@ -1,19 +1,14 @@
-# Changelog
+# 更新记录
 
-All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+## 0.2.0
 
-## [Unreleased]
+- 项目和 Windows 程序统一命名为 Thermalright-Lite-Launcher。保留原作者的 MIT 声明。
+- 主力面板改为 PM 7 / SUB 2 的 640×480，兼容 PM 3 的 480×480，重连时按实际面板选择缓存。
+- 增加中文素材库、动图预览、视频截取、裁切、缩放、旋转、翻转和多套方案。
+- 托盘独立运行，文件变更由系统通知。小素材在内存播放，大缓存和视频在本地按帧读取。
+- 修复极端长宽比源图的中间图分配问题，更新存在安全公告和已撤回的依赖。
+- 增加 Windows x64 安装脚本、免安装 ZIP 和第三方许可证汇总。
 
-### Added
+## 上游基础
 
-- Project setup, license and protocol notes.
-- Core library: handshake, frame encoding, image fitting and rotation, USB transport.
-- `trcc-lcd` command-line tool with `info`, `send` and `render`.
-- CI with formatting, lints, tests and dependency checks.
-- `trcc-lcd-tray` background app: tray menu, animated GIFs, settings file, start with Windows, reconnects after unplug or sleep.
-- `trcc-lcd-ui` settings window with a live preview and drag and drop. The tray menu can open it.
-- Mjolnir Vision PRO panel profile (PM 7, SUB 2 at 640x480) and screen-size detection shared by the command-line tool, tray app and settings window.
-
-### Fixed
-
-- Pictures no longer disappear after 2 seconds. The tray app and `trcc-lcd send` resend the current frame every second. The `keep_alive_secs` setting is no longer used. Older settings files that contain it still load.
+基于 Mijerva 的 MIT 项目 TRCC-LCD，保留 USB 握手、JPEG 分块传输、保活、托盘与命令行基础。

@@ -18,5 +18,5 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Syste
 workspace = true
 
 [[bin]]
-name = "trcc-lcd-tray"
+name = "Thermalright-Lite-Launcher-Tray"
 path = "src/main.rs"

@@ -20,5 +20,5 @@ trcc-core = { version = "0.2.0", path = "../trcc-core" }
 workspace = true
 
 [[bin]]
-name = "trcc-lcd-ui"
+name = "Thermalright-Lite-Launcher"
 path = "src/main.rs"

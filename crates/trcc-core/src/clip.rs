@@ -1,4 +1,4 @@
-//! A timeline of little-endian (delay_ms, byte_count, JPEG) records.
+//! A timeline of little-endian (`delay_ms`, `byte_count`, JPEG) records.
 //! Each panel has its own file. Only the selected panel is loaded.
 use crate::{
     Error,
@@ -39,6 +39,7 @@ pub struct Clip {
 }
 
 impl Clip {
+    #[must_use]
     pub fn memory(frames: Vec<Frame>) -> Self {
         Self {
             frames,
@@ -94,9 +95,11 @@ impl Clip {
         Ok(clip)
     }
 
+    #[must_use]
     pub fn count(&self) -> usize {
         self.frames.len()
     }
+    #[must_use]
     pub fn delay(&self, i: usize) -> Duration {
         self.frames[i].delay
     }

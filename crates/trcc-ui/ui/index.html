@@ -1,63 +1,50 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>TRCC-LCD</title>
+<title>Thermalright-Lite-Launcher</title>
 <link rel="stylesheet" href="style.css">
-<script src="app.js" defer></script>
+<script defer src="media.js"></script>
+<script defer src="app.js"></script>
 </head>
 <body>
-<div class="win">
-  <div class="top">
-    <h1>TRCC-LCD</h1>
-    <span class="status" id="status"></span>
-  </div>
-
-  <div class="preview">
-    <div class="bezel"><div class="screen" id="screen">
-      <img id="shot" alt="Picture on the cooler screen" hidden>
-      <p class="empty" id="empty">Pick a picture below or drop one here.</p>
-    </div></div>
-    <div class="onscreen" id="onscreen" aria-live="polite"></div>
-  </div>
-
-  <div class="settings" id="settings">
-    <ul class="list">
-      <li>
-        <button class="item" aria-expanded="false" aria-controls="sec-image" data-sec="image">
-          <span class="name">Image</span><span class="val" id="v-image">None</span>
-          <svg class="chev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>
-        </button>
-        <div class="panel" id="sec-image" hidden>
-          <ul class="list">
-            <li class="item">
-              <img class="thumb" id="thumb" alt="" hidden>
-              <span class="name"><span id="fname">No picture set</span><br><span class="val wide" id="finfo"></span></span>
-              <button class="btn" id="browse">Browse</button>
-            </li>
-            <li><label class="item"><input class="radio" type="radio" name="fit" value="fill"><span class="name">Fill<br><span class="val wide">Crops the edges to cover the screen</span></span></label></li>
-            <li><label class="item"><input class="radio" type="radio" name="fit" value="fit"><span class="name">Fit<br><span class="val wide">Shows the whole image with bars</span></span></label></li>
-            <li><label class="item"><input class="radio" type="radio" name="fit" value="stretch"><span class="name">Stretch</span></label></li>
-          </ul>
-        </div>
-      </li>
-      <li>
-        <button class="item" aria-expanded="false" aria-controls="sec-rotation" data-sec="rotation">
-          <span class="name">Rotation</span><span class="val" id="v-rot">0°</span>
-          <svg class="chev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>
-        </button>
-        <div class="panel" id="sec-rotation" hidden>
-          <ul class="list">
-            <li><label class="item"><input class="radio" type="radio" name="rot" value="0"><span class="name">0°</span></label></li>
-            <li><label class="item"><input class="radio" type="radio" name="rot" value="90"><span class="name">90°</span></label></li>
-            <li><label class="item"><input class="radio" type="radio" name="rot" value="180"><span class="name">180°</span></label></li>
-            <li><label class="item"><input class="radio" type="radio" name="rot" value="270"><span class="name">270°</span></label></li>
-          </ul>
-        </div>
-      </li>
-      <li><label class="item"><span class="name">Start with Windows</span><span class="tg"><input type="checkbox" id="boot"><span></span></span></label></li>
-    </ul>
-  </div>
-</div>
-</body>
-</html>
+<header>
+<svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3"><rect x="3" y="5" width="30" height="24" rx="6"/><path d="M9 21l7-8 5 6 4-4 4 6M14 33h8"/></svg>
+<strong>Thermalright-Lite-Launcher</strong><span class="version">v0.2</span>
+<span class="spacer"></span><span id="panel"></span>
+<button id="settings">⚙　设置</button>
+</header>
+<main>
+<aside>
+<div class="line"><h2>素材库</h2><span class="spacer"></span><button class="soft" id="import">＋ 导入</button></div>
+<nav id="filter"><button class="selected">全部</button><button>图片</button><button>动图</button><button>视频</button><button>收藏</button></nav>
+<div id="library"></div>
+<div class="foot">拖入图片、GIF 或 MP4</div>
+</aside>
+<section>
+<div class="line"><h2>画面预览</h2><span class="spacer"></span><select id="size" aria-label="预览分辨率"><option value="640">640 × 480</option><option value="480">480 × 480</option></select></div>
+<div class="stage"><canvas id="lcd" width="640" height="480"></canvas></div>
+<div class="line caption"><span id="filename"></span><span class="spacer"></span><button id="play" hidden>暂停预览</button><button id="star" hidden>☆ 收藏</button><button id="delete" hidden>删除</button></div>
+<div class="line" id="timeline" hidden><span>片段（秒）</span><input id="start" type="number" min="0" step=".1"><span>至</span><input id="end" type="number" step=".1"><button id="seek">定位起点</button></div>
+<div class="tip">拖动画面调整位置　·　滚轮缩放　·　双击复位</div>
+<div class="line profiles"><label for="profiles">播放方案</label><select id="profiles"></select><button id="stop">停止</button><button id="discard">删除方案</button></div>
+</section>
+<aside class="right">
+<div class="line"><h2>画面调整</h2><span class="spacer"></span><button id="reset">重置</button></div>
+<div class="group"><p>适应方式</p><nav id="fit"><button class="selected">填充</button><button>适应</button><button>拉伸</button></nav></div>
+<div id="sliders"></div>
+<div class="line tools"><button id="rotation">↻　0°</button><button id="flipX">水平翻转</button><button id="flipY">垂直翻转</button></div>
+<hr>
+<div class="line"><label for="fps">帧率上限</label><span class="spacer"></span><select id="fps"><option>5</option><option>10</option><option>15</option><option selected>20</option><option>24</option><option>30</option></select><small>FPS</small></div>
+<div id="qualityRow"></div>
+<div class="line"><input id="name" maxlength="32" placeholder="新方案名称"></div>
+<button id="apply">保存并应用</button>
+</aside>
+</main>
+<footer><i></i><span id="message">准备就绪</span><span class="spacer"></span><span id="status"></span></footer>
+<dialog id="prefs"><div class="line"><h2>设置</h2><span class="spacer"></span><button id="close">关闭</button></div>
+<p id="info"></p><label><input id="boot" type="checkbox"> 登录 Windows 时启动托盘</label>
+<p>关闭此窗口后，托盘继续播放。可从托盘切换方案、重新连接或彻底退出。</p>
+<button id="restart">启动托盘</button></dialog>
+<dialog id="confirm"><p id="question"></p><form method="dialog"><button>取消</button> <button value="ok" class="soft">确认删除</button></form></dialog>
+</body></html>

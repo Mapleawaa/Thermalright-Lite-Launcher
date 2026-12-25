@@ -10,7 +10,7 @@ use crate::Error;
 use crate::render::{Fit, Rotation};
 
 const MAX_CONFIG_BYTES: u64 = 64 * 1024;
-pub const APP_DIR: &str = "LiteTRCC";
+pub const APP_DIR: &str = "Thermalright-Lite-Launcher";
 /// Held open by the running tray app, so other programs can tell it is running.
 pub const TRAY_LOCK: &str = "tray.lock";
 
@@ -101,7 +101,7 @@ impl Config {
     }
 }
 
-/// `%LOCALAPPDATA%\LiteTRCC`, the per-user folder for settings.
+/// `%LOCALAPPDATA%\Thermalright-Lite-Launcher`, the per-user folder for settings.
 pub fn app_dir() -> Result<PathBuf, Error> {
     std::env::var_os("LOCALAPPDATA")
         .map(|d| PathBuf::from(d).join(APP_DIR))

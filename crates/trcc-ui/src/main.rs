@@ -310,7 +310,7 @@ fn run() -> Result<()> {
     }
     let tray = std::env::current_exe()
         .map_err(msg)?
-        .with_file_name("trcc-lcd-tray.exe");
+        .with_file_name("Thermalright-Lite-Launcher-Tray.exe");
     let app = App {
         dir: dir.clone(),
         tray,

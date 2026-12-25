@@ -34,10 +34,12 @@ pub fn publish(path: &Path, data: &[u8]) -> std::io::Result<()> {
     fs::rename(tmp, path)
 }
 
+#[must_use]
 pub fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 40 && id.bytes().all(|b| b.is_ascii_digit())
 }
 
+#[must_use]
 pub fn active(dir: &Path) -> Option<String> {
     fs::read_to_string(dir.join("active"))
         .ok()

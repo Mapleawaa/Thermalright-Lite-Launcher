@@ -16,7 +16,7 @@ const DEFAULT_SCREEN: (u32, u32) = (640, 480);
 
 #[derive(Parser)]
 #[command(
-    name = "trcc-lcd",
+    name = "Thermalright-Lite-Launcher-CLI",
     version,
     about = "Put pictures on Thermalright AIO LCD screens"
 )]

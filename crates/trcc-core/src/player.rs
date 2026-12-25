@@ -37,6 +37,7 @@ pub enum Status {
 }
 
 /// `refresh` is the longest gap between sends; pass [`REFRESH`].
+#[allow(clippy::too_many_lines)] // Keep scheduling and command transitions in one loop.
 pub fn run<T, C, S>(
     mut connect: C,
     commands: &Receiver<Command>,
@@ -209,6 +210,7 @@ mod tests {
     struct Shared {
         frames: Arc<Mutex<Vec<u8>>>,
         fail_writes: Arc<Mutex<bool>>,
+        wide: Arc<Mutex<bool>>,
     }
 
     struct Fake(Shared);
@@ -227,7 +229,12 @@ mod tests {
         fn read(&mut self, _: usize) -> Result<Vec<u8>, Error> {
             let mut r = vec![0u8; PACKET_LEN];
             r[..4].copy_from_slice(&protocol::MAGIC);
-            r[24] = 3;
+            if *self.0.wide.lock().unwrap() {
+                r[24] = 7;
+                r[36] = 2;
+            } else {
+                r[24] = 3;
+            }
             Ok(r)
         }
     }
@@ -262,6 +269,37 @@ mod tests {
             seen
         });
         (tx, h)
+    }
+
+    #[test]
+    fn reconnect_selects_the_new_geometry() {
+        let dir = std::env::temp_dir().join(format!("tll-reconnect-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (panel, tag) in [(protocol::COMPAT, 48), (protocol::PRIMARY, 64)] {
+            let mut file = std::fs::File::create(dir.join(format!("{}.bin", panel.width))).unwrap();
+            let mut jpeg =
+                crate::render::encode_jpeg(&image::RgbImage::new(panel.width, panel.height), 75)
+                    .unwrap();
+            jpeg.insert(jpeg.len() - 2, tag);
+            crate::clip::append(&mut file, 1000, &jpeg, panel).unwrap();
+        }
+        let shared = Shared::default();
+        let (tx, h) = start(&shared);
+        tx.send(Command::Load(Some(dir.clone()))).unwrap();
+        for tag in [48, 64] {
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while !shared.frames.lock().unwrap().contains(&tag) {
+                assert!(Instant::now() < deadline, "missing frame {tag}");
+                thread::sleep(Duration::from_millis(5));
+            }
+            if tag == 48 {
+                *shared.wide.lock().unwrap() = true;
+                tx.send(Command::Reconnect).unwrap();
+            }
+        }
+        tx.send(Command::Quit).unwrap();
+        assert_eq!(h.join().unwrap(), [Status::Showing]);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

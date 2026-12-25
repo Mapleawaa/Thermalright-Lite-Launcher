@@ -20,7 +20,7 @@ use trcc_core::usb::UsbTransport;
 use trcc_core::{Lcd, autostart, screen};
 
 const TOOLTIP_MAX: usize = 120;
-const UI_EXE: &str = "trcc-lcd-ui.exe";
+const UI_EXE: &str = "Thermalright-Lite-Launcher.exe";
 
 type Shared<T> = Arc<Mutex<T>>;
 
@@ -29,6 +29,23 @@ fn main() {
         && let Ok(dir) = config::app_dir()
     {
         let _ = fs::write(dir.join("tray-error.log"), format!("{e:#}\n"));
+    }
+}
+
+fn next_profile(dir: &Path) {
+    let mut ids = Vec::new();
+    if let Ok(entries) = fs::read_dir(dir.join("profiles")) {
+        for entry in entries.flatten() {
+            let id = entry.file_name().to_string_lossy().into_owned();
+            if screen::valid_id(&id) && entry.path().join("settings").exists() {
+                ids.push(id);
+            }
+        }
+    }
+    ids.sort();
+    let current = screen::active(dir).unwrap_or_default();
+    if let Some(id) = ids.iter().find(|s| **s > current).or(ids.first()) {
+        let _ = screen::publish(&dir.join("active"), id.as_bytes());
     }
 }
 
@@ -56,7 +73,7 @@ fn run() -> anyhow::Result<()> {
     load();
     let exe = std::env::current_exe()?;
     let status_item = MenuItem::new("正在启动", false, None);
-    let open_window = MenuItem::new("打开 LiteTRCC", true, None);
+    let open_window = MenuItem::new("打开 Thermalright-Lite-Launcher", true, None);
     let pause = MenuItem::new("暂停", true, None);
     let next = MenuItem::new("下一套方案", true, None);
     let reload = MenuItem::new("重新连接", true, None);
@@ -78,7 +95,7 @@ fn run() -> anyhow::Result<()> {
     ])?;
     let tray = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
-        .with_tooltip("LiteTRCC")
+        .with_tooltip("Thermalright-Lite-Launcher")
         .with_icon(icon()?)
         .build()
         .context("could not create the tray icon")?;
@@ -103,20 +120,7 @@ fn run() -> anyhow::Result<()> {
                 });
                 pause.set_text(if paused { "继续" } else { "暂停" });
             } else if event.id == *next.id() {
-                let mut ids = Vec::new();
-                if let Ok(entries) = fs::read_dir(dir.join("profiles")) {
-                    for entry in entries.flatten() {
-                        let id = entry.file_name().to_string_lossy().into_owned();
-                        if screen::valid_id(&id) && entry.path().join("settings").exists() {
-                            ids.push(id);
-                        }
-                    }
-                }
-                ids.sort();
-                let current = screen::active(&dir).unwrap_or_default();
-                if let Some(id) = ids.iter().find(|s| **s > current).or(ids.first()) {
-                    let _ = screen::publish(&dir.join("active"), id.as_bytes());
-                }
+                next_profile(&dir);
             } else if event.id == *reload.id() {
                 let _ = player_tx.send(Command::Reconnect);
             } else if event.id == *open_folder.id() {
@@ -131,7 +135,7 @@ fn run() -> anyhow::Result<()> {
         let text = describe(&lock(&status));
         if text != shown {
             status_item.set_text(&text);
-            let tip: String = format!("LiteTRCC · {text}")
+            let tip: String = format!("Thermalright-Lite-Launcher · {text}")
                 .chars()
                 .take(TOOLTIP_MAX)
                 .collect();
@@ -154,6 +158,9 @@ fn spawn_player(
         .spawn(move || {
             player::run(
                 || {
+                    if std::env::var_os("THERMALRIGHT_LITE_LAUNCHER_OFFLINE").is_some() {
+                        return Err(trcc_core::Error::NotFound);
+                    }
                     let lcd = Lcd::connect(UsbTransport::open()?)?;
                     let p = lcd.panel();
                     let model = if p.width == 640 {
