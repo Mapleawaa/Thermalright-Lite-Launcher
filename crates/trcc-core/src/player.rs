@@ -165,7 +165,7 @@ mod tests {
             }
             // The header's byte 4 is the command; a JPEG frame header marks one sent frame.
             if data.len() >= PACKET_LEN && data[..4] == protocol::MAGIC && data[4] == 2 {
-                self.0.frames.lock().unwrap().push(data[PACKET_LEN + 2]);
+                self.0.frames.lock().unwrap().push(data[data.len() - 3]);
             }
             Ok(())
         }
@@ -179,7 +179,16 @@ mod tests {
 
     fn frame(tag: u8, delay_ms: u64) -> Frame {
         Frame {
-            jpeg: vec![0xFF, 0xD8, tag, 0],
+            jpeg: {
+                static SAMPLE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+                let mut j = SAMPLE
+                    .get_or_init(|| {
+                        crate::render::encode_jpeg(&image::RgbImage::new(480, 480), 75).unwrap()
+                    })
+                    .clone();
+                j.insert(j.len() - 2, tag);
+                j
+            },
             delay: Duration::from_millis(delay_ms),
         }
     }

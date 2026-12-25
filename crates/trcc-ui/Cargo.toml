@@ -11,10 +11,10 @@ rust-version.workspace = true
 tauri-build = { version = "2.7.2", features = [] }
 
 [dependencies]
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.228", features = ["derive"] }
 tauri = { version = "2.12.3", features = [] }
 tauri-plugin-dialog = "2.8.2"
-trcc-core = { version = "0.1.0", path = "../trcc-core" }
+trcc-core = { version = "0.2.0", path = "../trcc-core" }
 
 [lints]
 workspace = true

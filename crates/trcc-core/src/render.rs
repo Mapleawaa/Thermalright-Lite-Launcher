@@ -106,9 +106,13 @@ pub fn prepare(
     match fit {
         Fit::Stretch => imageops::resize(&rgb, width, height, FilterType::CatmullRom),
         Fit::Fill => {
-            let scaled =
-                DynamicImage::ImageRgb8(rgb).resize_to_fill(width, height, FilterType::CatmullRom);
-            scaled.to_rgb8()
+            // Crop in source space. A skinny image must never be enlarged
+            // into a multi-gigabyte intermediate just to discard its edges.
+            let (w, h) = rgb.dimensions();
+            let cw = w.min((h * width / height).max(1));
+            let ch = h.min((w * height / width).max(1));
+            let crop = imageops::crop_imm(&rgb, (w - cw) / 2, (h - ch) / 2, cw, ch);
+            imageops::resize(&*crop, width, height, FilterType::CatmullRom)
         }
         Fit::Fit => {
             let scaled = DynamicImage::ImageRgb8(rgb)
@@ -143,6 +147,16 @@ mod tests {
         DynamicImage::ImageRgb8(img)
     }
 
+    #[test]
+    fn skinny_source_is_cropped_before_scaling() {
+        for (w, h) in [(1, 8192), (8192, 1)] {
+            let img = DynamicImage::ImageRgb8(RgbImage::new(w, h));
+            assert_eq!(
+                prepare(&img, 640, 480, Fit::Fill, Rotation::R0).dimensions(),
+                (640, 480)
+            );
+        }
+    }
     #[test]
     fn every_fit_produces_screen_size() {
         for fit in [Fit::Fill, Fit::Fit, Fit::Stretch] {

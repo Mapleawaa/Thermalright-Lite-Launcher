@@ -9,6 +9,7 @@ pub mod frames;
 pub mod player;
 pub mod protocol;
 pub mod render;
+pub mod screen;
 pub mod usb;
 
 pub use device::{Lcd, Transport};

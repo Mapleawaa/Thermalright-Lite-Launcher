@@ -15,6 +15,19 @@ pub trait Transport {
     fn read(&mut self, max: usize) -> Result<Vec<u8>, Error>;
 }
 
+pub fn validate_jpeg(bytes: &[u8], panel: Panel) -> Result<(), Error> {
+    if !bytes.starts_with(&[255, 216]) || !bytes.ends_with(&[255, 217]) {
+        return Err(Error::NotJpeg);
+    }
+    let size =
+        image::ImageReader::with_format(std::io::Cursor::new(bytes), image::ImageFormat::Jpeg)
+            .into_dimensions()?;
+    if size != (panel.width, panel.height) {
+        return Err(Error::Config("JPEG 与屏幕尺寸不符".into()));
+    }
+    Ok(())
+}
+
 pub struct Lcd<T: Transport> {
     transport: T,
     info: HandshakeReply,
@@ -47,6 +60,7 @@ impl<T: Transport> Lcd<T> {
             return Err(Error::NotJpeg);
         }
         let header = protocol::frame_header(self.panel, jpeg.len())?;
+        validate_jpeg(jpeg, self.panel)?;
         let mut wire = Vec::with_capacity(PACKET_LEN + jpeg.len());
         wire.extend_from_slice(&header);
         wire.extend_from_slice(jpeg);
@@ -103,9 +117,9 @@ mod tests {
     use super::*;
 
     fn jpeg(len: usize) -> Vec<u8> {
-        let mut j = vec![0u8; len];
-        j[0] = 0xFF;
-        j[1] = 0xD8;
+        let mut j = crate::render::encode_jpeg(&image::RgbImage::new(480, 480), 70).unwrap();
+        j.resize(len, 0);
+        j[len - 2..].copy_from_slice(&[255, 217]);
         j
     }
 
@@ -117,6 +131,72 @@ mod tests {
         assert_eq!(lcd.panel().width, 480);
         drop(lcd);
         assert_eq!(fake.writes, vec![protocol::handshake_request().to_vec()]);
+    }
+
+    #[test]
+    fn pm7_only_accepts_sub2() {
+        for sub in 0..=u8::MAX {
+            let mut fake = FakeScreen::new(7);
+            fake.reply[36] = sub;
+            assert_eq!(Lcd::connect(&mut fake).is_ok(), sub == 2, "SUB {sub}");
+            assert_eq!(fake.writes.len(), 1);
+        }
+    }
+
+    #[test]
+    fn panel_header_matches_encoded_picture() {
+        use crate::render::{self, Fit, Rotation};
+        let source = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+            80,
+            40,
+            image::Rgb([255, 0, 0]),
+        ));
+        for (pm, sub, width) in [(3, 1, 480_u32), (7, 2, 640)] {
+            for fit in [Fit::Fill, Fit::Fit, Fit::Stretch] {
+                for rotation in [Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270] {
+                    let mut fake = FakeScreen::new(pm);
+                    fake.reply[36] = sub;
+                    let mut lcd = Lcd::connect(&mut fake).unwrap();
+                    let panel = lcd.panel();
+                    let rgb = render::prepare(&source, panel.width, panel.height, fit, rotation);
+                    let jpeg = render::encode_jpeg(&rgb, 90).unwrap();
+                    lcd.send_jpeg(&jpeg).unwrap();
+                    let wire = fake.writes[1..].concat();
+                    assert_eq!(&wire[8..12], &width.to_le_bytes());
+                    assert_eq!(&wire[12..16], &480_u32.to_le_bytes());
+                    assert_eq!(
+                        &wire[60..64],
+                        &u32::try_from(jpeg.len()).unwrap().to_le_bytes()
+                    );
+                    let decoded = render::decode(&wire[PACKET_LEN..]).unwrap().to_rgb8();
+                    assert_eq!(decoded.dimensions(), (width, 480));
+                    assert!(decoded.get_pixel(width / 2, 240)[0] > 240);
+                    let sideways = matches!(rotation, Rotation::R90 | Rotation::R270);
+                    assert_eq!(
+                        decoded.get_pixel(4, 240)[0] < 10,
+                        fit == Fit::Fit && sideways
+                    );
+                    assert_eq!(
+                        decoded.get_pixel(width / 2, 4)[0] < 10,
+                        fit == Fit::Fit && !sideways
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn stale_square_frame_must_not_reach_wide_panel() {
+        use crate::{config::Config, render};
+        let cfg = Config::parse("width = 480").unwrap();
+        let src = image::DynamicImage::ImageRgb8(image::RgbImage::new(8, 8));
+        let cached = render::prepare(&src, cfg.width, cfg.height, cfg.fit, cfg.rotation());
+        let mut fake = FakeScreen::new(7);
+        fake.reply[36] = 2;
+        let mut lcd = Lcd::connect(&mut fake).unwrap();
+        let jpeg = render::encode_jpeg(&cached, 90).unwrap();
+        assert!(lcd.send_jpeg(&jpeg).is_err());
+        assert_eq!(fake.writes.len(), 1);
     }
 
     #[test]
@@ -146,7 +226,7 @@ mod tests {
     fn zero_length_packet_on_exact_boundary() {
         let mut fake = FakeScreen::new(3);
         let mut lcd = Lcd::connect(&mut fake).unwrap();
-        lcd.send_jpeg(&jpeg(USB_PACKET * 4 - PACKET_LEN)).unwrap();
+        lcd.send_jpeg(&jpeg(USB_PACKET * 32 - PACKET_LEN)).unwrap();
         drop(lcd);
         assert!(fake.writes.last().is_some_and(Vec::is_empty));
     }

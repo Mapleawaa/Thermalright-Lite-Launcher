@@ -10,7 +10,7 @@ use crate::Error;
 use crate::render::{Fit, Rotation};
 
 const MAX_CONFIG_BYTES: u64 = 64 * 1024;
-pub const APP_DIR: &str = "TRCC-LCD";
+pub const APP_DIR: &str = "LiteTRCC";
 /// Held open by the running tray app, so other programs can tell it is running.
 pub const TRAY_LOCK: &str = "tray.lock";
 
@@ -24,6 +24,10 @@ pub struct Config {
     pub rotation: u16,
     /// JPEG quality, 1 to 100.
     pub quality: u8,
+    /// Screen width in pixels, kept in sync with the connected panel.
+    pub width: u32,
+    /// Screen height in pixels, kept in sync with the connected panel.
+    pub height: u32,
 }
 
 impl Default for Config {
@@ -33,6 +37,8 @@ impl Default for Config {
             fit: Fit::Fill,
             rotation: 0,
             quality: 90,
+            width: 640,
+            height: 480,
         }
     }
 }
@@ -43,6 +49,7 @@ impl Config {
         if !(1..=100).contains(&self.quality) {
             return Err(Error::InvalidQuality(self.quality));
         }
+        crate::protocol::check_size(self.width, self.height)?;
         Ok(())
     }
 
@@ -94,11 +101,11 @@ impl Config {
     }
 }
 
-/// `%APPDATA%\TRCC-LCD`, the per-user folder for settings.
+/// `%LOCALAPPDATA%\LiteTRCC`, the per-user folder for settings.
 pub fn app_dir() -> Result<PathBuf, Error> {
-    std::env::var_os("APPDATA")
+    std::env::var_os("LOCALAPPDATA")
         .map(|d| PathBuf::from(d).join(APP_DIR))
-        .ok_or_else(|| Error::Config("APPDATA is not set".into()))
+        .ok_or_else(|| Error::Config("LOCALAPPDATA is not set".into()))
 }
 
 pub fn default_path() -> Result<PathBuf, Error> {
@@ -118,6 +125,8 @@ mod tests {
             fit: Fit::Fit,
             rotation: 180,
             quality: 75,
+            width: 640,
+            height: 480,
         };
         cfg.save(&path).unwrap();
         assert_eq!(Config::load(&path).unwrap(), cfg);
@@ -143,12 +152,15 @@ mod tests {
         let cfg = Config::parse("fit = \"stretch\"").unwrap();
         assert_eq!(cfg.fit, Fit::Stretch);
         assert_eq!(cfg.quality, 90);
+        assert_eq!((cfg.width, cfg.height), (640, 480));
     }
 
     #[test]
     fn bad_values_are_refused() {
         assert!(Config::parse("rotation = 45").is_err());
         assert!(Config::parse("quality = 0").is_err());
+        assert!(Config::parse("width = 0").is_err());
+        assert!(Config::parse("height = 9000").is_err());
         assert!(Config::parse("fit = \"zoom\"").is_err());
         assert!(Config::parse("unknown_key = 1").is_err());
         assert!(Config::parse("rotation = -1").is_err());

@@ -7,11 +7,12 @@ use std::thread;
 use anyhow::{Context, Result};
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Parser, Subcommand, ValueEnum};
+use trcc_core::config::{self, Config};
 use trcc_core::player;
 use trcc_core::usb::UsbTransport;
 use trcc_core::{Fit, Lcd, Rotation, render};
 
-const SCREEN: u32 = 480;
+const DEFAULT_SCREEN: (u32, u32) = (640, 480);
 
 #[derive(Parser)]
 #[command(
@@ -53,7 +54,7 @@ enum Command {
 
 #[derive(clap::Args)]
 struct FrameOpts {
-    /// How the image is fitted to the square screen.
+    /// How the image is fitted to the screen.
     #[arg(long, value_enum, default_value_t = FitArg::Fill)]
     fit: FitArg,
     /// Rotation in degrees, for screens mounted sideways.
@@ -88,6 +89,13 @@ fn frame(image: &Path, opts: &FrameOpts, width: u32, height: u32) -> Result<Vec<
     Ok(render::encode_jpeg(&prepared, opts.quality)?)
 }
 
+fn output_size() -> (u32, u32) {
+    config::default_path()
+        .ok()
+        .and_then(|path| Config::load(&path).ok())
+        .map_or(DEFAULT_SCREEN, |cfg| (cfg.width, cfg.height))
+}
+
 fn run(cli: Cli) -> Result<()> {
     match cli.command {
         Command::Info => {
@@ -117,7 +125,8 @@ fn run(cli: Cli) -> Result<()> {
             force,
             opts,
         } => {
-            let jpeg = frame(&image, &opts, SCREEN, SCREEN)?;
+            let (width, height) = output_size();
+            let jpeg = frame(&image, &opts, width, height)?;
             let mut file = OpenOptions::new()
                 .write(true)
                 .create(force)

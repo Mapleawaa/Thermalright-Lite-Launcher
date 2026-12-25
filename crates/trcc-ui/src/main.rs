@@ -14,9 +14,8 @@ use tauri_plugin_dialog::DialogExt;
 use trcc_core::config::{self, Config};
 use trcc_core::frames::{self, FrameOptions};
 use trcc_core::render::{self, Fit, Rotation};
-use trcc_core::{Error, autostart};
+use trcc_core::{Error, autostart, screen};
 
-const SCREEN: u32 = 480;
 const TRAY_EXE: &str = "trcc-lcd-tray.exe";
 const IMAGE_TYPES: [&str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
 const ERROR_SHARING_VIOLATION: i32 = 32;
@@ -36,6 +35,8 @@ struct View {
     image_info: Option<String>,
     fit: Fit,
     rotation: u16,
+    width: u32,
+    height: u32,
     start_with_windows: bool,
     tray_running: bool,
 }
@@ -53,6 +54,8 @@ fn view(app: &App, cfg: &Config) -> View {
         image_info: image.and_then(describe),
         fit: cfg.fit,
         rotation: cfg.rotation,
+        width: cfg.width,
+        height: cfg.height,
         start_with_windows: autostart::is_enabled(&app.tray),
         tray_running: tray_running(&app.dir),
     }
@@ -103,8 +106,8 @@ fn set_image(app: &App, path: &Path) -> Result<View, String> {
     }
     update(app, |c| {
         let opts = FrameOptions {
-            width: SCREEN,
-            height: SCREEN,
+            width: c.width,
+            height: c.height,
             fit: c.fit,
             rotation: c.rotation(),
             quality: c.quality,
@@ -147,6 +150,7 @@ fn set_start_with_windows(app: State<'_, App>, enabled: bool) -> Result<View, St
 #[tauri::command]
 fn start_tray(app: State<'_, App>) -> Result<View, String> {
     if !tray_running(&app.dir) {
+        let _ = screen::remember(&app.settings);
         std::process::Command::new(&app.tray)
             .spawn()
             .map_err(message)?;
@@ -174,7 +178,7 @@ async fn preview(handle: tauri::AppHandle) -> Result<Response, String> {
     let cfg = Config::load(&app.settings).map_err(message)?;
     let path = cfg.image.clone().ok_or("No picture set.")?;
     let img = render::load(&path).map_err(message)?;
-    let frame = render::prepare(&img, SCREEN, SCREEN, cfg.fit, cfg.rotation());
+    let frame = render::prepare(&img, cfg.width, cfg.height, cfg.fit, cfg.rotation());
     let jpeg = render::encode_jpeg(&frame, cfg.quality).map_err(message)?;
     Ok(Response::new(jpeg))
 }
@@ -225,6 +229,7 @@ fn main() {
         }
     };
     if !tray_running(&app.dir) {
+        let _ = screen::remember(&app.settings);
         let _ = std::process::Command::new(&app.tray).spawn();
     }
 

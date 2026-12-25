@@ -18,9 +18,8 @@ use trcc_core::config::{self, Config};
 use trcc_core::frames::{self, FrameOptions};
 use trcc_core::player::{self, Command, Status};
 use trcc_core::usb::UsbTransport;
-use trcc_core::{Lcd, autostart};
+use trcc_core::{Lcd, autostart, screen};
 
-const SCREEN: u32 = 480;
 const SETTINGS_POLL: Duration = Duration::from_secs(2);
 const TOOLTIP_MAX: usize = 120;
 const UI_EXE: &str = "trcc-lcd-ui.exe";
@@ -45,6 +44,7 @@ fn run() -> anyhow::Result<()> {
     if !settings.exists() {
         Config::default().save(&settings)?;
     }
+    let _ = screen::remember(&settings);
 
     let ui = win::LoopHandle::current();
     let status: Shared<Status> = Arc::new(Mutex::new(Status::Idle));
@@ -225,8 +225,8 @@ fn apply(path: &Path, player: &Sender<Command>) -> anyhow::Result<()> {
         return Ok(());
     };
     let opts = FrameOptions {
-        width: SCREEN,
-        height: SCREEN,
+        width: cfg.width,
+        height: cfg.height,
         fit: cfg.fit,
         rotation: cfg.rotation(),
         quality: cfg.quality,

@@ -42,16 +42,35 @@ pub struct HandshakeReply {
     pub sub: u8,
 }
 
+pub const PRIMARY: Panel = Panel {
+    width: 640,
+    height: 480,
+    encoding: Encoding::Jpeg,
+};
+pub const COMPAT: Panel = Panel {
+    width: 480,
+    height: 480,
+    encoding: Encoding::Jpeg,
+};
+
+pub fn check_size(width: u32, height: u32) -> Result<(), Error> {
+    if [PRIMARY, COMPAT]
+        .iter()
+        .any(|p| (p.width, p.height) == (width, height))
+    {
+        Ok(())
+    } else {
+        Err(Error::Config(format!("不支持的屏幕尺寸 {width}×{height}")))
+    }
+}
+
 impl HandshakeReply {
     /// Only profiles confirmed on real hardware are accepted, so an unknown
     /// screen fails loudly instead of being driven at a guessed resolution.
     pub fn panel(&self) -> Result<Panel, Error> {
         match (self.pm, self.sub) {
-            (3, _) => Ok(Panel {
-                width: 480,
-                height: 480,
-                encoding: Encoding::Jpeg,
-            }),
+            (7, 2) => Ok(PRIMARY),
+            (3, _) => Ok(COMPAT),
             (pm, sub) => Err(Error::UnsupportedPanel { pm, sub }),
         }
     }
@@ -96,6 +115,7 @@ pub fn parse_handshake(reply: &[u8]) -> Result<HandshakeReply, Error> {
 }
 
 pub fn frame_header(panel: Panel, payload_len: usize) -> Result<[u8; PACKET_LEN], Error> {
+    check_size(panel.width, panel.height)?;
     if payload_len == 0 || payload_len > MAX_PAYLOAD {
         return Err(Error::PayloadSize(payload_len));
     }
@@ -128,6 +148,11 @@ mod tests {
         height: 480,
         encoding: Encoding::Jpeg,
     };
+    const PANEL_640: Panel = Panel {
+        width: 640,
+        height: 480,
+        encoding: Encoding::Jpeg,
+    };
 
     #[test]
     fn handshake_request_layout() {
@@ -149,6 +174,12 @@ mod tests {
             }
         );
         assert_eq!(r.panel().unwrap(), PANEL_480);
+    }
+
+    #[test]
+    fn parses_mjolnir_vision_pro_panel() {
+        let r = parse_handshake(&reply(b"SSCRM-V1", 7, 2)).unwrap();
+        assert_eq!(r.panel().unwrap(), PANEL_640);
     }
 
     #[test]

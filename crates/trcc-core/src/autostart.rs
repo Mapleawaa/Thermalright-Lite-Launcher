@@ -7,7 +7,7 @@ use windows_registry::CURRENT_USER;
 use crate::Error;
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const VALUE: &str = "TRCC-LCD";
+const VALUE: &str = "LiteTRCC";
 
 fn command(exe: &Path) -> String {
     format!("\"{}\"", exe.display())
@@ -51,7 +51,7 @@ mod tests {
 
     #[test]
     fn toggles_run_entry() {
-        let name = format!("TRCC-LCD-test-{}", std::process::id());
+        let name = format!("LiteTRCC-test-{}", std::process::id());
         let exe = Path::new(r"C:\test\trcc-lcd-tray.exe");
         set_as(&name, exe, true).unwrap();
         assert!(is_enabled_as(&name, exe));

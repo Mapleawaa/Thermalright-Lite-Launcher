@@ -12,6 +12,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - CI with formatting, lints, tests and dependency checks.
 - `trcc-lcd-tray` background app: tray menu, animated GIFs, settings file, start with Windows, reconnects after unplug or sleep.
 - `trcc-lcd-ui` settings window with a live preview and drag and drop. The tray menu can open it.
+- Mjolnir Vision PRO panel profile (PM 7, SUB 2 at 640x480) and screen-size detection shared by the command-line tool, tray app and settings window.
 
 ### Fixed
 

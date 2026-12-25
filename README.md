@@ -43,13 +43,18 @@ rotation = 0          # 0, 90, 180 or 270
 quality = 90          # JPEG quality, 1 to 100
 ```
 
+The connected screen's size is detected at startup and saved as `width` and
+`height`. The window preview and tray app use it, so both 480x480 and 640x480
+panels get a picture prepared at the right size.
+
 Only one copy runs at a time. While it runs, the command-line tool cannot reach the screen.
 
 ## Supported hardware
 
-| USB ID | Resolution | Status |
-|---|---|---|
-| `87AD:70DB` | 480x480 | Tested |
+| USB ID | Profile | Resolution | Status |
+|---|---|---|---|
+| `87AD:70DB` | PM 3 | 480x480 | Tested |
+| `87AD:70DB` | PM 7, SUB 2 | 640x480 | Tested on Mjolnir Vision PRO |
 
 Other models may work. If you have one, open a [device report](../../issues/new?template=device_report.yml).
 

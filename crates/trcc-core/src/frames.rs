@@ -130,6 +130,23 @@ mod tests {
     }
 
     #[test]
+    fn wide_gif_preserves_panel_size_and_timing() {
+        let opts = FrameOptions {
+            width: 640,
+            height: 480,
+            rotation: Rotation::R90,
+            ..OPTS
+        };
+        let frames = from_bytes(&gif(&[50, 120]), opts).unwrap();
+        assert_eq!(frames.len(), 2);
+        for (frame, ms) in frames.iter().zip([50, 120]) {
+            let img = render::decode(&frame.jpeg).unwrap();
+            assert_eq!((img.width(), img.height()), (640, 480));
+            assert_eq!(frame.delay, Duration::from_millis(ms));
+        }
+    }
+
+    #[test]
     fn tiny_gif_delays_are_slowed_down() {
         let frames = from_bytes(&gif(&[0, 10]), OPTS).unwrap();
         assert!(frames.iter().all(|f| f.delay == DEFAULT_DELAY));

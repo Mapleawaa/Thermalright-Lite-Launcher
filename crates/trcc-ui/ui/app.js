@@ -45,7 +45,7 @@ function renderStatus() {
   const start = document.createElement("button");
   start.className = "btn";
   start.textContent = "Start";
-  start.addEventListener("click", () => apply(invoke("start_tray"), false));
+  start.addEventListener("click", () => apply(invoke("start_tray")));
   s.append(start);
 }
 
@@ -54,6 +54,7 @@ function render() {
   $("fname").textContent = view.image ?? "No picture set";
   $("finfo").textContent = view.imageInfo ?? "";
   $("v-rot").textContent = view.rotation + "°";
+  if (view.width && view.height) $("screen").style.aspectRatio = `${view.width} / ${view.height}`;
   for (const r of document.querySelectorAll('input[name="fit"]')) r.checked = r.value === view.fit;
   for (const r of document.querySelectorAll('input[name="rot"]')) r.checked = Number(r.value) === view.rotation;
   $("boot").checked = view.startWithWindows;
@@ -119,7 +120,7 @@ setInterval(async () => {
   try {
     const v = await invoke("state");
     // The settings file can also change by hand or from another window.
-    const changed = ["trayRunning", "image", "imageInfo", "fit", "rotation"].some((k) => v[k] !== view[k]);
+    const changed = ["trayRunning", "image", "imageInfo", "fit", "rotation", "width", "height"].some((k) => v[k] !== view[k]);
     view = v;
     render();
     if (changed) refreshPreview();
