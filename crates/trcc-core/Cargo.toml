@@ -9,6 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+notify = { version = "8.2", default-features = false }
 nusb = "0.2.7"
 serde = { version = "1.0.228", features = ["derive"] }
 thiserror = "2.0.21"

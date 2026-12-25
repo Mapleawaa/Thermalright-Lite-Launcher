@@ -3,6 +3,7 @@
 
 #[cfg(windows)]
 pub mod autostart;
+pub mod clip;
 pub mod config;
 pub mod device;
 pub mod frames;

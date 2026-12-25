@@ -6,21 +6,19 @@ use std::fs::{self, File, OpenOptions};
 use std::ops::ControlFlow;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
-use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIconBuilder};
-use trcc_core::config::{self, Config};
-use trcc_core::frames::{self, FrameOptions};
+use trcc_core::config;
+
 use trcc_core::player::{self, Command, Status};
 use trcc_core::usb::UsbTransport;
 use trcc_core::{Lcd, autostart, screen};
 
-const SETTINGS_POLL: Duration = Duration::from_secs(2);
 const TOOLTIP_MAX: usize = 120;
 const UI_EXE: &str = "trcc-lcd-ui.exe";
 
@@ -40,45 +38,38 @@ fn run() -> anyhow::Result<()> {
     let Some(_lock) = single_instance(&dir) else {
         return Ok(());
     };
-    let settings = dir.join("config.toml");
-    if !settings.exists() {
-        Config::default().save(&settings)?;
-    }
-    let _ = screen::remember(&settings);
-
+    screen::publish(&dir.join("panel"), "连接中".as_bytes())?;
+    screen::publish(&dir.join("state"), "等待画面".as_bytes())?;
     let ui = win::LoopHandle::current();
     let status: Shared<Status> = Arc::new(Mutex::new(Status::Idle));
-    let settings_error: Shared<Option<String>> = Arc::new(Mutex::new(None));
     let (player_tx, player_rx) = mpsc::channel();
-    let (reload_tx, reload_rx) = mpsc::channel();
-
-    spawn_player(player_rx, Arc::clone(&status), ui)?;
-
-    let watch_tx = player_tx.clone();
-    let watch_error = Arc::clone(&settings_error);
-    let watch_path = settings.clone();
-    thread::Builder::new()
-        .name("settings".into())
-        .spawn(move || watch_settings(&watch_path, &watch_tx, &reload_rx, &watch_error, ui))?;
-
+    let load = {
+        let tx = player_tx.clone();
+        let folder = dir.clone();
+        move || {
+            let source = screen::active(&folder).map(|id| folder.join("profiles").join(id));
+            let _ = tx.send(Command::Load(source));
+        }
+    };
+    let _watcher = screen::observe(&dir.join("active"), load.clone())?;
+    spawn_player(player_rx, Arc::clone(&status), ui, dir.clone())?;
+    load();
     let exe = std::env::current_exe()?;
-    let status_item = MenuItem::new("Starting", false, None);
-    let open_window = MenuItem::new("Open TRCC-LCD", true, None);
-    let pause = MenuItem::new("Pause", true, None);
-    let reload = MenuItem::new("Reload settings", true, None);
-    let open_folder = MenuItem::new("Open settings folder", true, None);
-    let start_with_windows = CheckMenuItem::new(
-        "Start with Windows",
-        true,
-        autostart::is_enabled(&exe),
-        None,
-    );
-    let quit = MenuItem::new("Quit", true, None);
+    let status_item = MenuItem::new("正在启动", false, None);
+    let open_window = MenuItem::new("打开 LiteTRCC", true, None);
+    let pause = MenuItem::new("暂停", true, None);
+    let next = MenuItem::new("下一套方案", true, None);
+    let reload = MenuItem::new("重新连接", true, None);
+    let open_folder = MenuItem::new("打开数据目录", true, None);
+    let start_with_windows =
+        CheckMenuItem::new("开机启动", true, autostart::is_enabled(&exe), None);
+    let quit = MenuItem::new("退出", true, None);
     let menu = Menu::with_items(&[
         &status_item,
         &PredefinedMenuItem::separator(),
         &open_window,
         &pause,
+        &next,
         &reload,
         &open_folder,
         &start_with_windows,
@@ -87,7 +78,7 @@ fn run() -> anyhow::Result<()> {
     ])?;
     let tray = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
-        .with_tooltip("TRCC-LCD")
+        .with_tooltip("LiteTRCC")
         .with_icon(icon()?)
         .build()
         .context("could not create the tray icon")?;
@@ -110,9 +101,24 @@ fn run() -> anyhow::Result<()> {
                 } else {
                     Command::Resume
                 });
-                pause.set_text(if paused { "Resume" } else { "Pause" });
+                pause.set_text(if paused { "继续" } else { "暂停" });
+            } else if event.id == *next.id() {
+                let mut ids = Vec::new();
+                if let Ok(entries) = fs::read_dir(dir.join("profiles")) {
+                    for entry in entries.flatten() {
+                        let id = entry.file_name().to_string_lossy().into_owned();
+                        if screen::valid_id(&id) && entry.path().join("settings").exists() {
+                            ids.push(id);
+                        }
+                    }
+                }
+                ids.sort();
+                let current = screen::active(&dir).unwrap_or_default();
+                if let Some(id) = ids.iter().find(|s| **s > current).or(ids.first()) {
+                    let _ = screen::publish(&dir.join("active"), id.as_bytes());
+                }
             } else if event.id == *reload.id() {
-                let _ = reload_tx.send(());
+                let _ = player_tx.send(Command::Reconnect);
             } else if event.id == *open_folder.id() {
                 let _ = std::process::Command::new("explorer").arg(&dir).spawn();
             } else if event.id == *start_with_windows.id() {
@@ -122,10 +128,10 @@ fn run() -> anyhow::Result<()> {
                 }
             }
         }
-        let text = describe(&lock(&status), lock(&settings_error).as_deref());
+        let text = describe(&lock(&status));
         if text != shown {
             status_item.set_text(&text);
-            let tip: String = format!("TRCC-LCD: {text}")
+            let tip: String = format!("LiteTRCC · {text}")
                 .chars()
                 .take(TOOLTIP_MAX)
                 .collect();
@@ -141,15 +147,45 @@ fn spawn_player(
     commands: Receiver<Command>,
     status: Shared<Status>,
     ui: win::LoopHandle,
+    dir: PathBuf,
 ) -> std::io::Result<()> {
     thread::Builder::new()
         .name("player".into())
         .spawn(move || {
             player::run(
-                || Lcd::connect(UsbTransport::open()?),
+                || {
+                    let lcd = Lcd::connect(UsbTransport::open()?)?;
+                    let p = lcd.panel();
+                    let model = if p.width == 640 {
+                        "雷神之锤 360"
+                    } else {
+                        "兼容面板"
+                    };
+                    let _ = screen::publish(
+                        &dir.join("panel"),
+                        format!(
+                            "{model} · {}×{} · PM {} / SUB {}",
+                            p.width,
+                            p.height,
+                            lcd.info().pm,
+                            lcd.info().sub
+                        )
+                        .as_bytes(),
+                    );
+                    let _ = config::Config {
+                        width: p.width,
+                        ..Default::default()
+                    }
+                    .save(&dir.join("config.toml"));
+                    Ok(lcd)
+                },
                 &commands,
                 player::REFRESH,
                 |s| {
+                    if matches!(s, Status::Disconnected(_)) {
+                        let _ = screen::publish(&dir.join("panel"), "未连接".as_bytes());
+                    }
+                    let _ = screen::publish(&dir.join("state"), describe(s).as_bytes());
                     *lock(&status) = s.clone();
                     ui.wake();
                 },
@@ -173,68 +209,14 @@ fn single_instance(dir: &Path) -> Option<File> {
         .ok()
 }
 
-fn describe(status: &Status, settings_error: Option<&str>) -> String {
-    if let Some(e) = settings_error {
-        return format!("Settings problem: {e}");
-    }
+fn describe(status: &Status) -> String {
     match status {
-        Status::Idle => "No picture set".into(),
-        Status::Showing => "Showing picture".into(),
-        Status::Paused => "Paused".into(),
-        Status::Disconnected(_) => "Screen not found".into(),
+        Status::Idle => "等待画面".into(),
+        Status::Showing => "正在播放".into(),
+        Status::Paused => "已暂停".into(),
+        Status::Disconnected(e) => format!("未连接 · {e}"),
+        Status::Invalid(e) => format!("缓存错误 · {e}"),
     }
-}
-
-fn modified(path: &Path) -> Option<SystemTime> {
-    fs::metadata(path).and_then(|m| m.modified()).ok()
-}
-
-/// Polls the settings file and the chosen image. A `stat` every few seconds
-/// costs nothing, and avoids a file-watcher dependency.
-fn watch_settings(
-    path: &Path,
-    player: &Sender<Command>,
-    reload: &Receiver<()>,
-    error: &Mutex<Option<String>>,
-    ui: win::LoopHandle,
-) {
-    let mut image: Option<PathBuf> = None;
-    let mut seen: Option<(Option<SystemTime>, Option<SystemTime>)> = None;
-    loop {
-        let stamp = (modified(path), image.as_deref().and_then(modified));
-        if seen != Some(stamp) {
-            // Remember the configured image even if it fails to load, so fixing
-            // the file on disk is picked up without touching the settings.
-            image = Config::load(path).ok().and_then(|c| c.image);
-            *lock(error) = apply(path, player).err().map(|e| format!("{e:#}"));
-            seen = Some((modified(path), image.as_deref().and_then(modified)));
-            ui.wake();
-        }
-        match reload.recv_timeout(SETTINGS_POLL) {
-            Ok(()) => seen = None,
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => return,
-        }
-    }
-}
-
-fn apply(path: &Path, player: &Sender<Command>) -> anyhow::Result<()> {
-    let cfg = Config::load(path)?;
-    let Some(image) = cfg.image.clone() else {
-        let _ = player.send(Command::Clear);
-        return Ok(());
-    };
-    let opts = FrameOptions {
-        width: cfg.width,
-        height: cfg.height,
-        fit: cfg.fit,
-        rotation: cfg.rotation(),
-        quality: cfg.quality,
-    };
-    let frames = frames::from_file(&image, opts)
-        .with_context(|| format!("could not load {}", image.display()))?;
-    let _ = player.send(Command::Show(frames));
-    Ok(())
 }
 
 /// A small square "screen" drawn in code, so no image file ships with the app.

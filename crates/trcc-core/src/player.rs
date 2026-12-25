@@ -4,9 +4,10 @@
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use crate::Error;
 use crate::device::{Lcd, Transport};
 use crate::frames::Frame;
+use crate::{Error, clip::Clip};
+use std::path::PathBuf;
 
 const RETRY_AFTER: Duration = Duration::from_secs(3);
 
@@ -18,6 +19,8 @@ pub const REFRESH: Duration = Duration::from_secs(1);
 pub enum Command {
     /// Show these frames, looping if there is more than one.
     Show(Vec<Frame>),
+    Load(Option<PathBuf>),
+    Reconnect,
     Clear,
     Pause,
     Resume,
@@ -30,6 +33,7 @@ pub enum Status {
     Showing,
     Paused,
     Disconnected(String),
+    Invalid(String),
 }
 
 /// `refresh` is the longest gap between sends; pass [`REFRESH`].
@@ -43,7 +47,9 @@ pub fn run<T, C, S>(
     C: FnMut() -> Result<Lcd<T>, Error>,
     S: FnMut(&Status),
 {
-    let mut frames: Vec<Frame> = Vec::new();
+    let mut frames = Clip::memory(vec![]);
+    let mut source = None;
+    let mut loaded = None;
     let mut index = 0;
     let mut advance_at: Option<Instant> = None;
     let mut paused = false;
@@ -73,14 +79,28 @@ pub fn run<T, C, S>(
         match cmd {
             Some(Command::Quit) => return,
             Some(Command::Show(f)) => {
-                frames = f;
+                source = None;
+                frames = Clip::memory(f);
                 index = 0;
                 advance_at = None;
                 due = (!paused).then(Instant::now);
                 continue;
             }
+            Some(Command::Reconnect) => {
+                lcd = None;
+                due = Some(Instant::now());
+                continue;
+            }
+            Some(Command::Load(path)) => {
+                source = path;
+                loaded = None;
+                frames = Clip::memory(vec![]);
+                due = Some(Instant::now());
+                continue;
+            }
             Some(Command::Clear) => {
-                frames.clear();
+                frames = Clip::memory(vec![]);
+                source = None;
                 due = None;
                 set_status(Status::Idle, &mut on_status);
                 continue;
@@ -99,12 +119,6 @@ pub fn run<T, C, S>(
             None => {}
         }
 
-        if frames.is_empty() {
-            due = None;
-            set_status(Status::Idle, &mut on_status);
-            continue;
-        }
-
         if lcd.is_none() {
             match connect() {
                 Ok(l) => lcd = Some(l),
@@ -116,22 +130,63 @@ pub fn run<T, C, S>(
             }
         }
 
+        let Some(device) = lcd.as_mut() else { continue };
+        let width = device.panel().width;
+        if let Some(dir) = &source
+            && loaded != Some(width)
+        {
+            frames = Clip::memory(vec![]);
+            match Clip::open(
+                &dir.join(format!("{width}.bin")),
+                dir.join("video").exists(),
+            ) {
+                Ok(clip) => {
+                    frames = clip;
+                    loaded = Some(width);
+                    index = 0;
+                    advance_at = None;
+                }
+                Err(e) => {
+                    set_status(Status::Invalid(e.to_string()), &mut on_status);
+                    due = None;
+                    continue;
+                }
+            }
+        }
+        if paused || frames.count() == 0 {
+            due = None;
+            set_status(
+                if paused { Status::Paused } else { Status::Idle },
+                &mut on_status,
+            );
+            continue;
+        }
         if advance_at.is_some_and(|t| Instant::now() >= t) {
-            index = (index + 1) % frames.len();
+            index = (index + 1) % frames.count();
             advance_at = None;
         }
-        let frame = &frames[index];
-        let sent = lcd.as_mut().map_or(Ok(()), |l| l.send_jpeg(&frame.jpeg));
+        let sent = match frames.data(index) {
+            Ok(bytes) => device.send_jpeg(bytes),
+            Err(e) => {
+                set_status(Status::Invalid(e.to_string()), &mut on_status);
+                due = None;
+                continue;
+            }
+        };
         match sent {
             Ok(()) => {
                 set_status(Status::Showing, &mut on_status);
                 let now = Instant::now();
                 let mut next = now + refresh;
-                if frames.len() > 1 {
-                    let at = *advance_at.get_or_insert_with(|| now + frame.delay);
+                if frames.count() > 1 {
+                    let at = *advance_at.get_or_insert_with(|| now + frames.delay(index));
                     next = next.min(at);
                 }
                 due = Some(next);
+            }
+            Err(e @ (Error::Config(_) | Error::Image(_) | Error::NotJpeg)) => {
+                due = None;
+                set_status(Status::Invalid(e.to_string()), &mut on_status);
             }
             Err(e) => {
                 lcd = None;

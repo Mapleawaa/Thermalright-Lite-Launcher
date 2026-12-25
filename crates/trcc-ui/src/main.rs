@@ -14,7 +14,7 @@ use tauri_plugin_dialog::DialogExt;
 use trcc_core::config::{self, Config};
 use trcc_core::frames::{self, FrameOptions};
 use trcc_core::render::{self, Fit, Rotation};
-use trcc_core::{Error, autostart, screen};
+use trcc_core::{Error, autostart};
 
 const TRAY_EXE: &str = "trcc-lcd-tray.exe";
 const IMAGE_TYPES: [&str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
@@ -150,7 +150,6 @@ fn set_start_with_windows(app: State<'_, App>, enabled: bool) -> Result<View, St
 #[tauri::command]
 fn start_tray(app: State<'_, App>) -> Result<View, String> {
     if !tray_running(&app.dir) {
-        let _ = screen::remember(&app.settings);
         std::process::Command::new(&app.tray)
             .spawn()
             .map_err(message)?;
@@ -229,7 +228,6 @@ fn main() {
         }
     };
     if !tray_running(&app.dir) {
-        let _ = screen::remember(&app.settings);
         let _ = std::process::Command::new(&app.tray).spawn();
     }
 
