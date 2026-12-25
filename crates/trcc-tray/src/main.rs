@@ -156,11 +156,15 @@ fn spawn_player(
     thread::Builder::new()
         .name("player".into())
         .spawn(move || {
+            if std::env::var_os("THERMALRIGHT_LITE_LAUNCHER_OFFLINE").is_some() {
+                let _ = screen::publish(&dir.join("panel"), "离线测试".as_bytes());
+                let _ = screen::publish(&dir.join("state"), "仅预览 · USB 已禁用".as_bytes());
+                *lock(&status) = Status::Disconnected("离线测试 · USB 已禁用".into());
+                ui.wake();
+                return;
+            }
             player::run(
                 || {
-                    if std::env::var_os("THERMALRIGHT_LITE_LAUNCHER_OFFLINE").is_some() {
-                        return Err(trcc_core::Error::NotFound);
-                    }
                     let lcd = Lcd::connect(UsbTransport::open()?)?;
                     let p = lcd.panel();
                     let model = if p.width == 640 {

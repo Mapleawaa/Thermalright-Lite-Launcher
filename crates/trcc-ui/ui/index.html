@@ -1,50 +1,318 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<title>Thermalright-Lite-Launcher</title>
-<link rel="stylesheet" href="style.css">
-<script defer src="media.js"></script>
-<script defer src="app.js"></script>
-</head>
-<body>
-<header>
-<svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3"><rect x="3" y="5" width="30" height="24" rx="6"/><path d="M9 21l7-8 5 6 4-4 4 6M14 33h8"/></svg>
-<strong>Thermalright-Lite-Launcher</strong><span class="version">v0.2</span>
-<span class="spacer"></span><span id="panel"></span>
-<button id="settings">⚙　设置</button>
-</header>
-<main>
-<aside>
-<div class="line"><h2>素材库</h2><span class="spacer"></span><button class="soft" id="import">＋ 导入</button></div>
-<nav id="filter"><button class="selected">全部</button><button>图片</button><button>动图</button><button>视频</button><button>收藏</button></nav>
-<div id="library"></div>
-<div class="foot">拖入图片、GIF 或 MP4</div>
-</aside>
-<section>
-<div class="line"><h2>画面预览</h2><span class="spacer"></span><select id="size" aria-label="预览分辨率"><option value="640">640 × 480</option><option value="480">480 × 480</option></select></div>
-<div class="stage"><canvas id="lcd" width="640" height="480"></canvas></div>
-<div class="line caption"><span id="filename"></span><span class="spacer"></span><button id="play" hidden>暂停预览</button><button id="star" hidden>☆ 收藏</button><button id="delete" hidden>删除</button></div>
-<div class="line" id="timeline" hidden><span>片段（秒）</span><input id="start" type="number" min="0" step=".1"><span>至</span><input id="end" type="number" step=".1"><button id="seek">定位起点</button></div>
-<div class="tip">拖动画面调整位置　·　滚轮缩放　·　双击复位</div>
-<div class="line profiles"><label for="profiles">播放方案</label><select id="profiles"></select><button id="stop">停止</button><button id="discard">删除方案</button></div>
-</section>
-<aside class="right">
-<div class="line"><h2>画面调整</h2><span class="spacer"></span><button id="reset">重置</button></div>
-<div class="group"><p>适应方式</p><nav id="fit"><button class="selected">填充</button><button>适应</button><button>拉伸</button></nav></div>
-<div id="sliders"></div>
-<div class="line tools"><button id="rotation">↻　0°</button><button id="flipX">水平翻转</button><button id="flipY">垂直翻转</button></div>
-<hr>
-<div class="line"><label for="fps">帧率上限</label><span class="spacer"></span><select id="fps"><option>5</option><option>10</option><option>15</option><option selected>20</option><option>24</option><option>30</option></select><small>FPS</small></div>
-<div id="qualityRow"></div>
-<div class="line"><input id="name" maxlength="32" placeholder="新方案名称"></div>
-<button id="apply">保存并应用</button>
-</aside>
-</main>
-<footer><i></i><span id="message">准备就绪</span><span class="spacer"></span><span id="status"></span></footer>
-<dialog id="prefs"><div class="line"><h2>设置</h2><span class="spacer"></span><button id="close">关闭</button></div>
-<p id="info"></p><label><input id="boot" type="checkbox"> 登录 Windows 时启动托盘</label>
-<p>关闭此窗口后，托盘继续播放。可从托盘切换方案、重新连接或彻底退出。</p>
-<button id="restart">启动托盘</button></dialog>
-<dialog id="confirm"><p id="question"></p><form method="dialog"><button>取消</button> <button value="ok" class="soft">确认删除</button></form></dialog>
-</body></html>
+    <head>
+        <meta charset="utf-8" />
+        <title>Thermalright-Lite-Launcher</title>
+        <link rel="stylesheet" href="vendor/daisy.css" />
+        <link rel="stylesheet" href="style.css" />
+        <script defer src="timeline.js"></script>
+        <script defer src="media.js"></script>
+        <script defer src="preview.js"></script>
+        <script defer src="app.js"></script>
+    </head>
+    <body>
+        <header>
+            <div class="brand">
+                <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                    <rect
+                        x="1"
+                        y="1"
+                        width="34"
+                        height="34"
+                        rx="11"
+                        fill="#6755ed"
+                    />
+                    <path d="M9 11H28L25 15H19L13 26H8L14 15H7Z" fill="white" />
+                    <path
+                        d="M21 17H26L23 22H29L26 26H16Z"
+                        fill="#c9c5ff"
+                    /></svg
+                ><strong>Thermalright-Lite-Launcher</strong>
+            </div>
+            <nav class="pages" aria-label="工作区">
+                <button
+                    id="editTab"
+                    class="selected"
+                    data-icon="panels-top-left"
+                >
+                    画面编辑</button
+                ><button id="detailTab" data-icon="file-chart-column">
+                    素材详情
+                </button>
+            </nav>
+            <div class="device">
+                <i id="led"></i><span id="panel">连接中</span>
+                <button
+                    id="settings"
+                    class="iconButton"
+                    title="设置"
+                    aria-label="设置"
+                    data-icon="settings"
+                ></button>
+            </div>
+        </header>
+        <main id="workspace">
+            <aside class="library">
+                <div class="line">
+                    <h2>素材库</h2>
+                    <span id="total" class="pill"></span
+                    ><span class="space"></span
+                    ><button class="btn pale" id="import" data-icon="plus">
+                        导入
+                    </button>
+                </div>
+                <nav id="filter">
+                    <button class="selected">全部</button><button>图片</button
+                    ><button>动图</button><button>视频</button
+                    ><button>收藏</button>
+                </nav>
+                <div id="library"></div>
+                <button id="drop" data-icon="cloud-upload">
+                    <span>拖放素材至此</span
+                    ><small>图片、GIF 或 MP4 · 最大 128 MiB</small>
+                </button>
+            </aside>
+            <section id="studio">
+                <div class="line previewBar">
+                    <h2 id="title">实时预览</h2>
+                    <span class="space"></span>
+                    <select
+                        id="size"
+                        class="select compact"
+                        aria-label="预览分辨率"
+                    >
+                        <option value="640">640 × 480</option>
+                        <option value="480">480 × 480</option>
+                    </select>
+                    <button
+                        class="iconButton"
+                        id="expand"
+                        title="放大预览"
+                        aria-label="放大预览"
+                        data-icon="maximize"
+                    ></button>
+                </div>
+                <div class="stage">
+                    <canvas id="lcd" width="640" height="480"></canvas>
+                </div>
+                <div class="line caption">
+                    <span id="fileIcon"></span><span id="filename"></span
+                    ><span class="space"></span>
+                    <button id="play" class="btn pale" hidden>暂停预览</button>
+                    <button id="star" class="iconButton" hidden></button
+                    ><button
+                        id="delete"
+                        class="iconButton"
+                        data-icon="trash-2"
+                        title="删除素材"
+                        aria-label="删除素材"
+                        hidden
+                    ></button>
+                </div>
+                <div id="motion" hidden>
+                    <div class="line">
+                        <button
+                            id="prev"
+                            class="iconButton"
+                            data-icon="skip-back"
+                            title="上一帧"
+                            aria-label="上一帧"
+                        ></button>
+                        <input
+                            id="scrub"
+                            class="range"
+                            type="range"
+                            min="1"
+                            value="1"
+                            aria-label="逐帧查看"
+                        />
+                        <button
+                            id="next"
+                            class="iconButton"
+                            data-icon="skip-forward"
+                            title="下一帧"
+                            aria-label="下一帧"
+                        ></button>
+                        <output id="position"></output>
+                    </div>
+                    <div class="line frameRow">
+                        <span id="frameInfo"></span><span class="space"></span
+                        ><button id="raw" class="textButton">查看原始帧</button>
+                    </div>
+                </div>
+                <div class="line" id="timeline" hidden>
+                    <span>片段（秒）</span
+                    ><input
+                        class="input"
+                        id="start"
+                        type="number"
+                        min="0"
+                        step=".1"
+                    /><span>至</span
+                    ><input
+                        class="input"
+                        id="end"
+                        type="number"
+                        step=".1"
+                    /><button class="btn" id="seek">定位起点</button>
+                </div>
+                <div class="tip" data-icon="mouse">
+                    拖动调整位置　·　滚轮缩放　·　双击复位
+                </div>
+                <div class="line profiles">
+                    <label for="profiles" data-icon="layers">播放方案</label
+                    ><select class="select" id="profiles"></select
+                    ><button
+                        class="iconButton"
+                        id="stop"
+                        data-icon="circle-stop"
+                        title="停止播放"
+                        aria-label="停止播放"
+                    ></button
+                    ><button
+                        class="iconButton"
+                        id="discard"
+                        data-icon="trash-2"
+                        title="删除方案"
+                        aria-label="删除方案"
+                    ></button>
+                </div>
+            </section>
+            <aside class="right" id="editor">
+                <div class="line">
+                    <h2>调整画面</h2>
+                    <span class="space"></span
+                    ><button
+                        id="reset"
+                        class="textButton"
+                        data-icon="refresh-cw"
+                    >
+                        重置
+                    </button>
+                </div>
+                <div>
+                    <h3>适应方式</h3>
+                    <nav class="seg" id="fit">
+                        <button class="selected">填充</button
+                        ><button>适应</button><button>拉伸</button>
+                    </nav>
+                </div>
+                <div id="sliders"></div>
+                <div class="line tools">
+                    <button id="rotation" title="顺时针旋转"></button
+                    ><button id="flipX" data-icon="flip-horizontal-2">
+                        水平</button
+                    ><button id="flipY" data-icon="flip-vertical-2">
+                        垂直
+                    </button>
+                </div>
+                <hr />
+                <div class="line"><h2>输出设置</h2></div>
+                <div class="line">
+                    <label for="fps">帧率上限</label><span class="space"></span
+                    ><select class="select compact" id="fps">
+                        <option value="5">5 FPS</option>
+                        <option value="10">10 FPS</option>
+                        <option value="15">15 FPS</option>
+                        <option value="20" selected>20 FPS</option>
+                        <option value="24">24 FPS</option>
+                        <option value="30">30 FPS</option>
+                    </select>
+                </div>
+                <div id="qualityRow"></div>
+                <div class="actions">
+                    <label for="name">方案名称</label
+                    ><input
+                        class="input"
+                        id="name"
+                        maxlength="32"
+                        placeholder="输入方案名称"
+                    />
+                    <button
+                        id="apply"
+                        class="btn btn-primary"
+                        data-icon="monitor-play"
+                    >
+                        保存并应用
+                    </button>
+                </div>
+            </aside>
+            <aside class="right" id="details" hidden>
+                <div class="line">
+                    <h2>素材信息</h2>
+                    <span class="space"></span
+                    ><span id="format" class="pill"></span>
+                </div>
+                <dl id="metadata"></dl>
+                <div id="frameDetails" hidden>
+                    <div class="counts">
+                        <div>原始帧数<b id="original"></b></div>
+                        <span data-icon="arrow-right"></span>
+                        <div>输出帧数<b id="output"></b></div>
+                    </div>
+                    <p id="estimate"></p>
+                    <hr />
+                    <h2>循环衔接</h2>
+                    <div class="line">
+                        <span>对比范围</span><span class="space"></span
+                        ><select class="select compact" id="scope">
+                            <option value="output">输出帧</option>
+                            <option value="raw">原始帧</option>
+                        </select>
+                    </div>
+                    <div class="ends">
+                        <button id="last">
+                            <canvas width="200" height="150"></canvas
+                            ><small></small></button
+                        ><span data-icon="arrow-right"></span
+                        ><button id="first">
+                            <canvas width="200" height="150"></canvas
+                            ><small></small>
+                        </button>
+                    </div>
+                    <button id="seam" class="btn pale">循环预览接缝</button>
+                    <p id="seamHint"></p>
+                </div>
+                <button id="back" class="btn" data-icon="arrow-left">
+                    返回编辑
+                </button>
+            </aside>
+        </main>
+        <footer>
+            <span id="message">准备就绪</span><span class="space"></span
+            ><span id="status"></span>
+        </footer>
+        <dialog id="prefs">
+            <div class="line">
+                <h2>设置</h2>
+                <span class="space"></span
+                ><button
+                    id="close"
+                    class="iconButton"
+                    aria-label="关闭"
+                    data-icon="x"
+                ></button>
+            </div>
+            <p id="info"></p>
+            <label class="line"
+                ><input
+                    id="boot"
+                    class="toggle toggle-primary"
+                    type="checkbox"
+                />
+                登录 Windows 时启动托盘</label
+            >
+            <p>
+                关闭编辑器后，托盘继续播放。右键托盘图标可切换方案、重新连接或退出。
+            </p>
+            <button class="btn" id="restart">启动托盘</button>
+        </dialog>
+        <dialog id="confirm">
+            <p id="question"></p>
+            <form method="dialog">
+                <button class="btn">取消</button>
+                <button value="ok" class="btn pale">确认删除</button>
+            </form>
+        </dialog>
+    </body>
+</html>

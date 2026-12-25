@@ -3888,7 +3888,7 @@ dependencies = [
 
 [[package]]
 name = "trcc-cli"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -3897,7 +3897,7 @@ dependencies = [
 
 [[package]]
 name = "trcc-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "image",
  "notify",
@@ -3910,7 +3910,7 @@ dependencies = [
 
 [[package]]
 name = "trcc-tray"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "tray-icon 0.24.2",
@@ -3921,7 +3921,7 @@ dependencies = [
 
 [[package]]
 name = "trcc-ui"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
  "tauri",

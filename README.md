@@ -1,10 +1,10 @@
 # Thermalright-Lite-Launcher
 
-![Thermalright-Lite-Launcher 中文编辑器，正在预览 640×480 的暮色山湖](docs/main-window.jpg)
+![Thermalright-Lite-Launcher v0.2.0 编辑器，正在预览 640×480 的暮色山湖](docs/main-window.jpg)
 
 给利民水冷 LCD 换一张壁纸，或循环播放一段动图和短视频。用中文编辑器调整画面，关闭窗口后由独立的 Rust 托盘程序继续播放。无需账号，应用不采集硬件传感器数据，不扫描硬盘或读取 SMART。
 
-**Windows x64 · v0.2.0 · MIT**　[开发计划](docs/PHASE1.md) · [协议说明](docs/PROTOCOL.md) · [设备反馈](https://github.com/Mapleawaa/Thermalright-Lite-Launcher/issues/new?template=device_report.yml)
+**Windows x64 · v0.2.1 · MIT**　[开发计划](docs/PHASE1.md) · [协议说明](docs/PROTOCOL.md) · [设备反馈](https://github.com/Mapleawaa/Thermalright-Lite-Launcher/issues/new?template=device_report.yml)
 
 ## 快速开始
 
@@ -16,6 +16,12 @@
 3. 拖动画面改变位置，滚轮缩放，双击复位。可调整填充、适应、拉伸、旋转、翻转、JPEG 质量及帧率上限。视频可选取起止时间。
 4. 填写方案名，点击 **保存并应用**。每次保存都会新建一套方案。通过预览下方的菜单切换，或右键托盘选择 **下一套方案**。
 5. 关闭窗口会退出编辑器。右键托盘可重新打开、暂停、重新连接、设置开机启动或彻底退出。屏幕约两秒未收到新帧时会恢复内置画面。
+
+## GIF 预览与素材详情
+
+拖入 GIF 后，画布会按帧播放。可暂停、拖动进度条或逐帧前后查看。编辑页的帧率上限决定输出帧序列，切换到原始帧可对照查看。
+
+点击顶部 **素材详情** 查看文件大小、原始分辨率、单次播放时长、平均帧率，以及限帧前后的帧数。**循环衔接** 支持首尾帧并排对比，点击缩略图可暂停并定位。点击 **循环预览接缝** 会反复播放末尾与开头各最多四帧，方便检查跳帧。上述预览不改变水冷屏幕正在播放的方案。
 
 ## 屏幕支持
 
@@ -36,7 +42,7 @@
 
 ## 构建与测试
 
-需要 Windows x64、MSVC C++ 构建工具、Windows SDK 和 Rust 1.90 或更新版本。前端静态文件随 Tauri 编译，无需安装 Node 依赖。
+需要 Windows x64、MSVC C++ 构建工具、Windows SDK 和 Rust 1.90 或更新版本。前端的 daisyUI 样式和 Lucide 图标随 Tauri 离线打包，无需安装 Node 依赖。
 
 ```powershell
 cargo build --workspace --release --locked

@@ -38,5 +38,8 @@ for pkg in packages:
     out.append(f"https://crates.io/api/v1/crates/{name}/{version}/download")
 for body, number in texts.items():
     out.extend(["", f"===== {number} =====", body])
+for package, version in [("daisyui","5.8.3"), ("lucide-static","1.96.0")]:
+    out.extend(["", f"===== {package} {version} =====",
+                Path(f"packaging/{package}.LICENSE").read_text(encoding="utf-8")])
 Path("target/bundle/THIRD-PARTY-NOTICES.txt").write_text("\n".join(out), encoding="utf-8")
 print(f"{len(packages)} packages, {len(texts)} license texts")

@@ -1,7 +1,7 @@
 Unicode True
 !define Key "Software\Microsoft\Windows\CurrentVersion\Uninstall\Thermalright-Lite-Launcher"
 Name "Thermalright-Lite-Launcher"
-OutFile "..\target\dist\Thermalright-Lite-Launcher-0.2.0-x64-Setup.exe"
+OutFile "..\target\dist\Thermalright-Lite-Launcher-0.2.1-x64-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Thermalright-Lite-Launcher"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -25,7 +25,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Thermalright-Lite-Launcher.lnk" "$INSTDIR\Thermalright-Lite-Launcher.exe"
   WriteRegStr HKCU "${Key}" "DisplayName" "Thermalright-Lite-Launcher"
-  WriteRegStr HKCU "${Key}" "DisplayVersion" "0.2.0"
+  WriteRegStr HKCU "${Key}" "DisplayVersion" "0.2.1"
   WriteRegStr HKCU "${Key}" "DisplayIcon" "$INSTDIR\Thermalright-Lite-Launcher.exe"
   WriteRegStr HKCU "${Key}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

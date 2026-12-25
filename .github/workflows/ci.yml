@@ -31,7 +31,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-      - run: node --check crates/trcc-ui/ui/app.js && node --check crates/trcc-ui/ui/media.js
+      - run: node --check crates/trcc-ui/ui/app.js && node --check crates/trcc-ui/ui/media.js && node --check crates/trcc-ui/ui/preview.js && node --check crates/trcc-ui/ui/timeline.js
       - name: Package Windows x64
         if: github.event_name != 'pull_request'
         shell: pwsh
